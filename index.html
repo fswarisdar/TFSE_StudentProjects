@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Project Selection System</title>
+    <style>
+        .container { max-width: 800px; margin: 0 auto; padding: 20px; }
+        .taken { color: #dc3545; text-decoration: line-through; }
+        .available { color: #28a745; cursor: pointer; }
+        .project-item { padding: 10px; margin: 5px 0; border: 1px solid #ddd; }
+        .student-info { background: #f8f9fa; padding: 15px; margin: 10px 0; }
+        .hidden { display: none; }
+        button { margin: 5px; padding: 8px 15px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Project Selection System</h1>
+        
+        <!-- Student Registration -->
+        <div id="registration">
+            <h3>Student Registration</h3>
+            <input type="text" id="studentName" placeholder="Full Name" required>
+            <input type="text" id="studentId" placeholder="Student ID" required>
+            <button onclick="registerStudent()">Register & Select Project</button>
+        </div>
+
+        <!-- Project Selection -->
+        <div id="projectSelection" class="hidden">
+            <div class="student-info">
+                <strong>Student:</strong> <span id="currentStudent"></span>
+            </div>
+            <h3>Available Projects</h3>
+            <div id="projectList"></div>
+            <button onclick="resetSelection()">Change Student</button>
+        </div>
+
+        <!-- Admin View (Hidden by default) -->
+        <div style="margin-top: 50px; border-top: 2px solid #ccc; padding-top: 20px;">
+            <h3>Admin Overview</h3>
+            <button onclick="toggleAdminView()">Show/Hide Assignments</button>
+            <div id="adminView" class="hidden">
+                <div id="assignmentsList"></div>
+                <button onclick="exportData()">Export to CSV</button>
+                <button onclick="clearAllData()" style="background-color: #dc3545;">Clear All Data</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize projects
+        const initialProjects = [
+            { id: 1, name: "Web Development - E-commerce Platform", capacity: 1 },
+            { id: 2, name: "Mobile App - Fitness Tracker", capacity: 1 },
+            { id: 3, name: "Data Analysis - Sales Dashboard", capacity: 1 },
+            { id: 4, name: "Machine Learning - Image Recognition", capacity: 1 },
+            { id: 5, name: "Game Development - 2D Platformer", capacity: 1 }
+        ];
+
+        // Load data from localStorage or initialize
+        let projects = JSON.parse(localStorage.getItem('projects')) || initialProjects;
+        let assignments = JSON.parse(localStorage.getItem('assignments')) || {};
+
+        function saveData() {
+            localStorage.setItem('projects', JSON.stringify(projects));
+            localStorage.setItem('assignments', JSON.stringify(assignments));
+        }
+
+        function registerStudent() {
+            const name = document.getElementById('studentName').value.trim();
+            const id = document.getElementById('studentId').value.trim();
+            
+            if (!name || !id) {
+                alert('Please enter both name and student ID');
+                return;
+            }
+
+            // Check if student already registered
+            if (assignments[id]) {
+                alert('This student ID is already registered');
+                return;
+            }
+
+            document.getElementById('currentStudent').textContent = `${name} (${id})`;
+            document.getElementById('registration').classList.add('hidden');
+            document.getElementById('projectSelection').classList.remove('hidden');
+            renderProjects();
+        }
+
+        function renderProjects() {
+            const container = document.getElementById('projectList');
+            container.innerHTML = '';
+
+            projects.forEach(project => {
+                const div = document.createElement('div');
+                div.className = 'project-item';
+                div.innerHTML = `
+                    <h4>${project.name}</h4>
+                    <p>Capacity: ${project.capacity} student(s)</p>
+                    <p><strong>Status: ${isProjectAvailable(project.id) ? 'AVAILABLE' : 'TAKEN'}</strong></p>
+                    ${isProjectAvailable(project.id) ? 
+                        `<button onclick="selectProject(${project.id})">Select This Project</button>` : 
+                        '<span class="taken">Not Available</span>'
+                    }
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function isProjectAvailable(projectId) {
+            return !Object.values(assignments).some(assignment => assignment.projectId === projectId);
+        }
+
+        function selectProject(projectId) {
+            const studentId = document.getElementById('studentId').value;
+            const studentName = document.getElementById('studentName').value;
+            
+            if (!isProjectAvailable(projectId)) {
+                alert('This project is no longer available. Please select another one.');
+                renderProjects();
+                return;
+            }
+
+            assignments[studentId] = {
+                studentName: studentName,
+                studentId: studentId,
+                projectId: projectId,
+                projectName: projects.find(p => p.id === projectId).name,
+                timestamp: new Date().toLocaleString()
+            };
+
+            saveData();
+            alert(`Project assigned successfully!\n\nStudent: ${studentName}\nProject: ${assignments[studentId].projectName}`);
+            resetSelection();
+            renderAdminView();
+        }
+
+        function resetSelection() {
+            document.getElementById('studentName').value = '';
+            document.getElementById('studentId').value = '';
+            document.getElementById('projectSelection').classList.add('hidden');
+            document.getElementById('registration').classList.remove('hidden');
+        }
+
+        function toggleAdminView() {
+            const adminView = document.getElementById('adminView');
+            adminView.classList.toggle('hidden');
+            if (!adminView.classList.contains('hidden')) {
+                renderAdminView();
+            }
+        }
+
+        function renderAdminView() {
+            const container = document.getElementById('assignmentsList');
+            container.innerHTML = '<h4>Current Assignments:</h4>';
+            
+            if (Object.keys(assignments).length === 0) {
+                container.innerHTML += '<p>No assignments yet.</p>';
+                return;
+            }
+
+            Object.values(assignments).forEach(assignment => {
+                const div = document.createElement('div');
+                div.className = 'student-info';
+                div.innerHTML = `
+                    <strong>${assignment.studentName}</strong> (ID: ${assignment.studentId})<br>
+                    Project: ${assignment.projectName}<br>
+                    Assigned: ${assignment.timestamp}
+                    <button onclick="removeAssignment('${assignment.studentId}')" style="background-color: #ffc107; color: black;">Remove</button>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function removeAssignment(studentId) {
+            if (confirm('Are you sure you want to remove this assignment?')) {
+                delete assignments[studentId];
+                saveData();
+                renderAdminView();
+                renderProjects();
+            }
+        }
+
+        function exportData() {
+            const csvContent = "data:text/csv;charset=utf-8," 
+                + "Student Name,Student ID,Project Name,Assigned Time\n"
+                + Object.values(assignments).map(a => 
+                    `"${a.studentName}","${a.studentId}","${a.projectName}","${a.timestamp}"`
+                ).join("\n");
+            
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", "project_assignments.csv");
+            document.body.appendChild(link);
+            link.click();
+        }
+
+        function clearAllData() {
+            if (confirm('WARNING: This will clear ALL data. Are you sure?')) {
+                localStorage.clear();
+                projects = [...initialProjects];
+                assignments = {};
+                saveData();
+                renderAdminView();
+                renderProjects();
+                alert('All data has been cleared.');
+            }
+        }
+
+        // Initial render
+        renderAdminView();
+    </script>
+</body>
+</html>
